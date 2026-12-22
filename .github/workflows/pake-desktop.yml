@@ -1,0 +1,38 @@
+name: Build Pake Desktop App (Mac & Windows)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-pake:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            platform: mac
+            ext: dmg
+          - os: windows-latest
+            platform: win
+            ext: msi
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Pake CLI & Build Native App
+        shell: bash
+        run: |
+          npm install -g pake-cli
+          PAGES_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+          pake "$PAGES_URL" --name "ShoucangjiaTG" --width 1180 --height 800 --show-system-tray
+      - name: Upload Desktop Installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShoucangjiaTG-${{ matrix.platform }}
+          path: |
+            *.dmg
+            *.msi
+            *.exe
