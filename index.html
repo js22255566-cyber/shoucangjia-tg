@@ -1400,7 +1400,7 @@ window.FAV_API = "https://script.google.com/macros/s/AKfycbwkS2BF1i201piFNvRR4Si
 <script id="appBoot">
 /* 桌面悬浮窗版双引擎 OTA 在线热更新引导器（localStorage + IndexedDB 双备份，支持置顶悬浮窗） */
 (function(){
-  var BUILTIN_V = 26;
+  var BUILTIN_V = 26.1;
   var inGas = typeof google !== 'undefined' && !!(google.script && google.script.run);
   if (inGas || !window.FAV_API) return;
   function applyOta(ota) {
@@ -1450,7 +1450,7 @@ window.FAV_API = "https://script.google.com/macros/s/AKfycbwkS2BF1i201piFNvRR4Si
 <script id="appJs">
 if (!window.__FAV_BOOTED__) {
 window.__FAV_BOOTED__ = true;
-const CLIENT_V = 26;
+const CLIENT_V = 26.1;
 function FavApp(window,document,opts){
 let alive=true; const timers=[];
 const setTimeout=window.setTimeout.bind(window), clearTimeout=window.clearTimeout.bind(window), clearInterval=window.clearInterval.bind(window);
@@ -1823,9 +1823,9 @@ const catOf=x=>x.cat&&catById(x.cat)?x.cat:'';
 const curCat=()=>state.view.startsWith('c:')?catById(state.view.slice(2)):null;
 function normTask(t){ return {...t,text:t.text||t.title||'',status:t.status||(t.done?'已完成':'待办'),comments:Array.isArray(t.comments)?t.comments:[]}; }
 const asgOf=t=>Array.isArray(t.assignees)&&t.assignees.length?t.assignees:(t.assignee?[t.assignee]:[]);
-const partOf=(t,u)=>(t.mst||{})[u]||null;
+const partOf=(t,u)=>{ const p=(t.mst||{})[u]; return (p&&p.s&&p.s!=='待办')?p:null; };
 function tStatus(t){ const a=asgOf(t); if(a.length<2) return t.status||'待办'; if(t.status==='已完成') return '已完成';
-  const m=t.mst||{}, d=a.filter(u=>m[u]&&m[u].s==='已完成').length; return d===a.length?'已完成':(d||a.some(u=>m[u]))?'进行中':'待办'; }
+  const d=a.filter(u=>(partOf(t,u)||{}).s==='已完成').length; return d===a.length?'已完成':(d||a.some(u=>partOf(t,u))||t.status==='进行中')?'进行中':'待办'; }
 function myTStatus(t){ const a=asgOf(t); if(a.length<2||!a.includes(state.me)) return tStatus(t); if(tStatus(t)==='已完成') return '已完成'; const p=partOf(t,state.me); return p?p.s:'待办'; }
 const taskLate=t=>tStatus(t)!=='已完成'&&t.date&&(t.date<today()||(t.date===today()&&t.time&&t.time<nowHM()));
 
@@ -6669,8 +6669,9 @@ function taskRow(t){
 function setTaskStatus(t,s){ tstore.update(t.id,{status:s,doneAt:s==='已完成'?Date.now():null}).then(()=>toast(s==='已完成'?'已完成 ✓':'状态：'+s)).catch(fail); }
 function setMyPart(t,s,who){ const u=who||state.me, as=asgOf(t);
   if(as.length<2){ setTaskStatus(t,s); return; }
-  const m={...(t.mst||{})}; if(s==='待办') delete m[u]; else m[u]={s,at:Date.now()};
-  const all=as.every(a=>m[a]&&m[a].s==='已完成'), any=as.some(a=>m[a]);
+  const m={...(t.mst||{})}; if(s==='待办') m[u]=null; else m[u]={s,at:Date.now()};
+  const act=v=>!!(v&&v.s&&v.s!=='待办');
+  const all=as.every(a=>act(m[a])&&m[a].s==='已完成'), any=as.some(a=>act(m[a]));
   tstore.update(t.id,{mst:m,status:all?'已完成':any?'进行中':'待办',doneAt:all?Date.now():null}).then(()=>toast(all?'全部完成 ✓':s==='已完成'?(u===state.me?'你这部分已完成 ✓':uname(u)+' 已完成'):'状态：'+s)).catch(fail); }
 function taskMenu(t,b,pt){ const r=b.getBoundingClientRect(), q=pt||{x:r.right,y:r.bottom}, as=asgOf(t), multi=as.length>1, mine=as.includes(state.me);
   popAt({left:q.x,right:q.x,top:q.y,bottom:q.y},mn=>{ mn.classList.add('compact');
@@ -6683,7 +6684,7 @@ function taskMenu(t,b,pt){ const r=b.getBoundingClientRect(), q=pt||{x:r.right,y
   if(mine&&multi){ mn.appendChild(el('div','mgap')); mn.appendChild(txt('div','mlabel','我的进度')); TSTATUS.forEach(s=>{ const k=mkItem(mn,s,null,()=>{ closeMenu(); setMyPart(t,s); }); const dot=el('span','dot'); dot.style.background=statusColor(s); k.prepend(dot); if(myTStatus(t)===s) k.insertAdjacentHTML('beforeend',TICK_I); }); }
   else if(canWork(t)&&!multi){ mn.appendChild(el('div','mgap')); TSTATUS.forEach(s=>{ const k=mkItem(mn,s,null,()=>{ closeMenu(); setTaskStatus(t,s); }); const dot=el('span','dot'); dot.style.background=statusColor(s); k.prepend(dot); if(tStatus(t)===s) k.insertAdjacentHTML('beforeend',TICK_I); }); }
   if(canManage(t)){ mn.appendChild(el('div','mgap'));
-    if(multi) mkItem(mn,tStatus(t)==='已完成'?'重新打开任务':'直接关闭任务','check',()=>{ closeMenu(); tStatus(t)==='已完成'?tstore.update(t.id,{status:'进行中',doneAt:null}).catch(fail):setTaskStatus(t,'已完成'); });
+    if(multi) mkItem(mn,tStatus(t)==='已完成'?'重新打开任务':'直接关闭任务','check',()=>{ closeMenu(); if(tStatus(t)==='已完成'){ const m={...(t.mst||{})}; if(as.every(u=>(partOf(t,u)||{}).s==='已完成')) [...new Set([...Object.keys(m),...as])].forEach(k=>{ m[k]=null; }); tstore.update(t.id,{mst:m,status:'进行中',doneAt:null}).then(()=>toast('已重新打开任务')).catch(fail); } else setTaskStatus(t,'已完成'); });
     mkItem(mn,'删除任务','del',()=>{ closeMenu(); confirmDelete([t],null,true); },'danger'); } },true); }
 function openTask(id){ closeRoomInfo(); state.taskId=id; renderTaskPanel(true); }
 function closeTask(){ state.taskId=null; const p=$('#tpanel'); if(p) p.remove(); const s=$('#tscrim'); if(s) s.remove(); }
@@ -6719,14 +6720,14 @@ function renderTaskPanel(force){
       r.appendChild(pill);
       ml.appendChild(r); });
     card.appendChild(ml); }
-  if(own){ const ed=txt('button','tp-link','编辑负责人'); ed.type='button'; ed.onclick=()=>memberPicker(ed.getBoundingClientRect(),as,ids=>{ if(!ids.length) return toast('至少要有一个负责人'); const m={}; ids.forEach(u=>{ if((t.mst||{})[u]) m[u]=t.mst[u]; }); tstore.update(t.id,{assignees:ids,assignee:ids[0],mst:m}).then(()=>toast('已更新负责人')).catch(fail); }); card.appendChild(ed); }
+  if(own){ const ed=txt('button','tp-link','编辑负责人'); ed.type='button'; ed.onclick=()=>memberPicker(ed.getBoundingClientRect(),as,ids=>{ if(!ids.length) return toast('至少要有一个负责人'); const m={}; Object.keys(t.mst||{}).forEach(k=>{ m[k]=null; }); ids.forEach(u=>{ const p=partOf(t,u); if(p) m[u]=p; }); const act=v=>!!(v&&v.s&&v.s!=='待办'), multi2=ids.length>1, all=multi2&&ids.every(a=>act(m[a])&&m[a].s==='已完成'), any=multi2&&ids.some(a=>act(m[a])); const nextSt=multi2?(all?'已完成':(any||t.status==='进行中')?'进行中':'待办'):(t.status||'待办'); tstore.update(t.id,{assignees:ids,assignee:ids[0],mst:m,status:nextSt,doneAt:nextSt==='已完成'?(t.doneAt||Date.now()):null}).then(()=>toast('已更新负责人')).catch(fail); }); card.appendChild(ed); }
   const mkSegBtn=(s,on,fn,dis)=>{ const cls='st-'+(s==='已完成'?'done':s==='进行中'?'doing':'todo')+(on?' on':'');
     const b=el('button',cls); b.type='button'; b.disabled=!!dis;
     if(s==='已完成'&&on) b.insertAdjacentHTML('beforeend','<svg class="i" style="width:15px;height:15px;stroke-width:2.5" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');
     else b.appendChild(el('span','sdot'));
     b.appendChild(document.createTextNode(s)); b.onclick=fn; return b; };
   if(multi&&mine){ card.appendChild(txt('div','tp-lb','我的进度')); const seg=el('div','tp-seg'); const curMy=partOf(t,state.me)?partOf(t,state.me).s:(st==='已完成'?'已完成':'待办'); TSTATUS.forEach(s=>seg.appendChild(mkSegBtn(s,curMy===s,()=>setMyPart(t,s),false))); card.appendChild(seg); }
-  else if(multi&&own){ card.appendChild(txt('div','tp-lb','任务总状态')); const seg=el('div','tp-seg'); TSTATUS.forEach(s=>seg.appendChild(mkSegBtn(s,st===s,()=>{ const m={...(t.mst||{})}; if(s==='已完成') as.forEach(u=>{ if(!m[u]||m[u].s!=='已完成') m[u]={s:'已完成',at:Date.now()}; }); else if(s==='待办') Object.keys(m).forEach(k=>delete m[k]); tstore.update(t.id,{mst:m,status:s,doneAt:s==='已完成'?Date.now():null}).then(()=>toast(s==='已完成'?'已标记全部完成 ✓':'任务状态：'+s)).catch(fail); },false))); card.appendChild(seg); }
+  else if(multi&&own){ card.appendChild(txt('div','tp-lb','任务总状态')); const seg=el('div','tp-seg'); TSTATUS.forEach(s=>seg.appendChild(mkSegBtn(s,st===s,()=>{ const m={...(t.mst||{})}; if(s==='已完成') as.forEach(u=>{ if(!partOf(t,u)||partOf(t,u).s!=='已完成') m[u]={s:'已完成',at:Date.now()}; }); else if(s==='待办') [...new Set([...Object.keys(m),...as])].forEach(k=>{ m[k]=null; }); else if(s==='进行中'&&as.every(u=>(partOf(t,u)||{}).s==='已完成')) [...new Set([...Object.keys(m),...as])].forEach(k=>{ m[k]=null; }); tstore.update(t.id,{mst:m,status:s,doneAt:s==='已完成'?Date.now():null}).then(()=>toast(s==='已完成'?'已标记全部完成 ✓':'任务状态：'+s)).catch(fail); },false))); card.appendChild(seg); }
   else if(!multi){ const seg=el('div','tp-seg'); TSTATUS.forEach(s=>seg.appendChild(mkSegBtn(s,st===s,()=>setTaskStatus(t,s),!can))); card.appendChild(seg); }
   if(can){
     const pr=el('label','rp-sw');

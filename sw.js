@@ -1,5 +1,5 @@
 // 收藏夹 TG 版 PWA Service Worker（Network-First 保证 OTA 热更新永远最新 + 原生系统通知点击唤醒）
-const CACHE_NAME = 'fav-tg-shell-v26';
+const CACHE_NAME = 'fav-tg-shell-v26.1';
 const SHELL_ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon.svg'];
 
 self.addEventListener('install', e => {
