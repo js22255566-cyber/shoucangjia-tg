@@ -1400,7 +1400,7 @@ window.FAV_API = "https://script.google.com/macros/s/AKfycbwkS2BF1i201piFNvRR4Si
 <script id="appBoot">
 /* 桌面悬浮窗版双引擎 OTA 在线热更新引导器（localStorage + IndexedDB 双备份，支持置顶悬浮窗） */
 (function(){
-  var BUILTIN_V = 26.1;
+  var BUILTIN_V = 27;
   var inGas = typeof google !== 'undefined' && !!(google.script && google.script.run);
   if (inGas || !window.FAV_API) return;
   function applyOta(ota) {
@@ -1450,7 +1450,7 @@ window.FAV_API = "https://script.google.com/macros/s/AKfycbwkS2BF1i201piFNvRR4Si
 <script id="appJs">
 if (!window.__FAV_BOOTED__) {
 window.__FAV_BOOTED__ = true;
-const CLIENT_V = 26.1;
+const CLIENT_V = 27;
 function FavApp(window,document,opts){
 let alive=true; const timers=[];
 const setTimeout=window.setTimeout.bind(window), clearTimeout=window.clearTimeout.bind(window), clearInterval=window.clearInterval.bind(window);
